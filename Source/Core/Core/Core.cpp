@@ -44,6 +44,7 @@
 #include "Core/Config/MainSettings.h"
 #include "Core/ConfigManager.h"
 #include "Core/CoreTiming.h"
+#include "Core/CrowdControl.h"
 #include "Core/DSPEmulator.h"
 #include "Core/DolphinAnalytics.h"
 #include "Core/FifoPlayer/FifoPlayer.h"
@@ -343,6 +344,10 @@ static void CpuThread(Core::System& system, const std::optional<std::string>& sa
   s_memory_watcher = std::make_unique<MemoryWatcher>();
 #endif
 
+  const int crowd_control_port = Config::Get(Config::MAIN_CROWD_CONTROL_PORT);
+  if (crowd_control_port > 0 && crowd_control_port <= 65535)
+    CrowdControl::Init(system, static_cast<u16>(crowd_control_port));
+
   if (savestate_path)
   {
     ::State::LoadAs(system, *savestate_path);
@@ -385,6 +390,8 @@ static void CpuThread(Core::System& system, const std::optional<std::string>& sa
 
   // Enter CPU run loop. When we leave it - we are done.
   system.GetCPU().Run();
+
+  CrowdControl::Shutdown();
 
 #ifdef USE_MEMORYWATCHER
   s_memory_watcher.reset();

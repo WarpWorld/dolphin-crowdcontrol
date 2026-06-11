@@ -3,12 +3,15 @@
 
 #include "Core/HW/SI/SI_DeviceGCController.h"
 
+#include <utility>
+
 #include "Common/ChunkFile.h"
 #include "Common/CommonTypes.h"
 #include "Common/Logging/Log.h"
 #include "Common/MsgHandler.h"
 #include "Core/Config/MainSettings.h"
 #include "Core/CoreTiming.h"
+#include "Core/CrowdControl.h"
 #include "Core/HW/GCPad.h"
 #include "Core/HW/ProcessorInterface.h"
 #include "Core/HW/SI/SI.h"
@@ -161,6 +164,16 @@ GCPadStatus CSIDevice_GCController::GetPadStatus()
 
 // GetData
 
+// Swaps the bits at positions p1 and p2 of n. Used by the Crowd Control "swap buttons"
+// effect to exchange button pairs in the packed pad status word.
+static void SwapBits(u32& n, u32 p1, u32 p2)
+{
+  const u32 bit1 = (n >> p1) & 1;
+  const u32 bit2 = (n >> p2) & 1;
+  const u32 x = bit1 ^ bit2;
+  n ^= (x << p1) | (x << p2);
+}
+
 // Return true on new data (max 7 Bytes and 6 bits ;)
 // [00?SYXBA] [1LRZUDRL] [x] [y] [cx] [cy] [l] [r]
 //  |\_ ERR_LATCH (error latched - check SISR)
@@ -176,6 +189,21 @@ DataResponse CSIDevice_GCController::GetData(u32& hi, u32& low)
     pad_status.button |= PAD_GET_ORIGIN;
 
   hi = MapPadStatus(pad_status);
+
+  if (CrowdControl::AreControlsInverted())
+  {
+    const u32 y = 0xFF - (hi & 0x000000FF);
+    const u32 x = 0xFF00 - (hi & 0x0000FF00);
+    hi = (hi & 0xFFFF0000) | (x & 0x0000FF00) | (y & 0x000000FF);
+  }
+
+  if (CrowdControl::AreButtonsSwapped())
+  {
+    SwapBits(hi, 24, 25);  // A <-> B
+    SwapBits(hi, 26, 27);  // X <-> Y
+    SwapBits(hi, 21, 22);  // L <-> R (digital)
+    std::swap(pad_status.triggerLeft, pad_status.triggerRight);
+  }
 
   // Low bits are packed differently per mode
   if (m_mode == 0 || m_mode == 5 || m_mode == 6 || m_mode == 7)
