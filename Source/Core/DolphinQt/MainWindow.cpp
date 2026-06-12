@@ -50,6 +50,7 @@
 #include "Core/Config/UISettings.h"
 #include "Core/Config/WiimoteSettings.h"
 #include "Core/Core.h"
+#include "Core/CrowdControl.h"
 #include "Core/FreeLookManager.h"
 #include "Core/HW/DVD/DVDInterface.h"
 #include "Core/HW/GBAPad.h"
@@ -96,6 +97,7 @@
 #include "DolphinQt/FIFO/FIFOPlayerWindow.h"
 #include "DolphinQt/GCMemcardManager.h"
 #include "DolphinQt/GameList/GameList.h"
+#include "DolphinQt/CrowdControlStatusIcon.h"
 #include "DolphinQt/Host.h"
 #include "DolphinQt/HotkeyScheduler.h"
 #include "DolphinQt/InfinityBase/InfinityBaseWindow.h"
@@ -1251,6 +1253,9 @@ void MainWindow::ShowRenderWidget()
 
     m_stack->setCurrentIndex(m_stack->addWidget(m_render_widget));
     connect(Host::GetInstance(), &Host::RequestTitle, this, &MainWindow::setWindowTitle);
+    connect(Host::GetInstance(), &Host::RequestCrowdControlStatus, this, [this](int status) {
+      setWindowIcon(GetCrowdControlStatusIcon(static_cast<CrowdControl::ConnectionStatus>(status)));
+    });
     m_stack->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
     m_stack->repaint();
 
@@ -1277,7 +1282,9 @@ void MainWindow::HideRenderWidget(bool reinit, bool is_exit)
     m_rendering_to_main = false;
     m_stack->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
     disconnect(Host::GetInstance(), &Host::RequestTitle, this, &MainWindow::setWindowTitle);
+    disconnect(Host::GetInstance(), &Host::RequestCrowdControlStatus, this, nullptr);
     setWindowTitle(QString::fromStdString(Common::GetScmRevStr()));
+    setWindowIcon(Resources::GetAppIcon());
   }
 
   // The following code works around a driver bug that would lead to Dolphin crashing when changing

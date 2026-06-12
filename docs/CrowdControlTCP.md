@@ -11,9 +11,14 @@ exported functions (`MemFreeze`, `uncache_jit`, `DisplayMessage`, ...).
 - Port: `CrowdControlPort` in `[General]` of `Dolphin.ini`
   (`Config::MAIN_CROWD_CONTROL_PORT`). Default: `52224` (0xCC00).
   Set to `0` or a negative value to disable the server.
+  Override at launch with `--crowd-control-port <port>` (also accepts
+  `-C General.CrowdControlPort=<port>`).
 - Lifecycle: the server starts when emulation starts and stops when emulation
   stops. The Crowd Control app should connect with retry/reconnect logic
   (connection refused simply means no game is running yet).
+- Status indicator: while a game is running, a red, yellow, or green badge is drawn on
+  the render window icon (title bar / taskbar): red = listening with no client,
+  yellow = client connecting, green = client connected.
 - One client is served at a time. A new connection replaces the existing one.
 - When the client disconnects (or is replaced), all freezes are cleared and the
   controller modifiers (invert/swap) are reset, so a crashed client cannot

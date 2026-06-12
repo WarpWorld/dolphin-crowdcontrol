@@ -132,6 +132,10 @@ void Host_UpdateTitle(const std::string& title)
   __android_log_write(ANDROID_LOG_INFO, DOLPHIN_TAG, title.c_str());
 }
 
+void Host_UpdateCrowdControlStatus(u8 status)
+{
+}
+
 void Host_UpdateDiscordClientID(const std::string& client_id)
 {
 }

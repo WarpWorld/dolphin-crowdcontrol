@@ -22,7 +22,8 @@ class CommandLineConfigLayerLoader final : public Config::ConfigLayerLoader
 {
 public:
   CommandLineConfigLayerLoader(const std::list<std::string>& args, const std::string& video_backend,
-                               const std::string& audio_backend, bool batch, bool debugger)
+                               const std::string& audio_backend, bool batch, bool debugger,
+                               std::optional<int> crowd_control_port)
       : ConfigLayerLoader(Config::LayerType::CommandLine)
   {
     if (!video_backend.empty())
@@ -41,6 +42,12 @@ public:
 
     if (debugger)
       m_values.emplace_back(Config::MAIN_ENABLE_DEBUGGING.GetLocation(), ValueToString(true));
+
+    if (crowd_control_port)
+    {
+      m_values.emplace_back(Config::MAIN_CROWD_CONTROL_PORT.GetLocation(),
+                            std::to_string(*crowd_control_port));
+    }
 
     // Arguments are in the format of <System>.<Section>.<Key>=Value
     for (const auto& arg : args)
@@ -124,6 +131,11 @@ std::unique_ptr<optparse::OptionParser> CreateParser(ParserOptions options)
   parser->add_option("-a", "--audio_emulation")
       .choices({"HLE", "LLE"})
       .help("Choose audio emulation from [%choices]");
+  parser->add_option("--crowd-control-port")
+      .action("store")
+      .metavar("<port>")
+      .type("int")
+      .help("TCP port for the Crowd Control bridge (overrides General.CrowdControlPort)");
 
   return parser;
 }
@@ -134,10 +146,15 @@ static void AddConfigLayer(const optparse::Values& options)
   if (options.is_set_by_user("config"))
     config_args = options.all("config");
 
+  std::optional<int> crowd_control_port;
+  if (options.is_set_by_user("crowd_control_port"))
+    crowd_control_port = static_cast<int>(options.get("crowd_control_port"));
+
   Config::AddLayer(std::make_unique<CommandLineConfigLayerLoader>(
       std::move(config_args), static_cast<const char*>(options.get("video_backend")),
       static_cast<const char*>(options.get("audio_emulation")),
-      static_cast<bool>(options.get("batch")), static_cast<bool>(options.get("debugger"))));
+      static_cast<bool>(options.get("batch")), static_cast<bool>(options.get("debugger")),
+      crowd_control_port));
 }
 
 optparse::Values& ParseArguments(optparse::OptionParser* parser, int argc, char** argv)

@@ -19,9 +19,11 @@
 
 #include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
+#include "Core/CrowdControl.h"
 #include "Core/State.h"
 #include "Core/System.h"
 
+#include "DolphinQt/CrowdControlStatusIcon.h"
 #include "DolphinQt/Host.h"
 #include "DolphinQt/QtUtils/ModalMessageBox.h"
 #include "DolphinQt/Resources.h"
@@ -48,6 +50,11 @@ RenderWidget::RenderWidget(QWidget* parent) : QWidget(parent)
   setPalette(p);
 
   connect(Host::GetInstance(), &Host::RequestTitle, this, &RenderWidget::setWindowTitle);
+  connect(Host::GetInstance(), &Host::RequestCrowdControlStatus, this,
+          [this](int status) {
+            setWindowIcon(GetCrowdControlStatusIcon(
+                static_cast<CrowdControl::ConnectionStatus>(status)));
+          });
   connect(Host::GetInstance(), &Host::RequestRenderSize, this, [this](int w, int h) {
     if (!Config::Get(Config::MAIN_RENDER_WINDOW_AUTOSIZE) || isFullScreen() || isMaximized())
       return;

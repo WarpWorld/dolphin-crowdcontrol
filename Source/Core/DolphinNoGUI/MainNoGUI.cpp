@@ -74,6 +74,10 @@ void Host_UpdateTitle(const std::string& title)
   s_platform->SetTitle(title);
 }
 
+void Host_UpdateCrowdControlStatus(u8 status)
+{
+}
+
 void Host_UpdateDisasmDialog()
 {
 }

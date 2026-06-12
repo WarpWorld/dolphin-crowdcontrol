@@ -91,6 +91,7 @@ constexpr u32 MAX_FRAME_SIZE = 0x0800'0000 + 64;
 
 static std::thread s_server_thread;
 static std::atomic<bool> s_running = false;
+static std::atomic<ConnectionStatus> s_connection_status = ConnectionStatus::Inactive;
 static Core::System* s_system = nullptr;
 
 static std::mutex s_freeze_mutex;
@@ -112,6 +113,16 @@ bool AreButtonsSwapped()
 // Save-state stack counter ("CCAuto{N}.sav"), kept compatible with the old
 // SaveCCState/LoadCCState exports from dolphin-crowdcontrol.
 static int s_state_stack_depth = 0;
+
+static void SetConnectionStatus(ConnectionStatus status)
+{
+  const ConnectionStatus previous =
+      s_connection_status.exchange(status, std::memory_order_relaxed);
+  if (previous == status || !s_system)
+    return;
+
+  Core::QueueHostJob([](Core::System& system) { Core::UpdateTitle(system); });
+}
 
 static void ResetEffectState()
 {
@@ -479,9 +490,11 @@ static void ServerThread(u16 port)
   }
 
   NOTICE_LOG_FMT(CORE, "Crowd Control: listening on 127.0.0.1:{}", port);
+  SetConnectionStatus(ConnectionStatus::Disconnected);
 
   Socket client = INVALID_SOCK;
   std::vector<u8> rx_buffer;
+  bool client_has_received_data = false;
 
   const auto drop_client = [&] {
     if (client != INVALID_SOCK)
@@ -490,8 +503,11 @@ static void ServerThread(u16 port)
       client = INVALID_SOCK;
     }
     rx_buffer.clear();
+    client_has_received_data = false;
     // Don't leave stale effects running if the Crowd Control app goes away.
     ResetEffectState();
+    if (s_running.load(std::memory_order_relaxed))
+      SetConnectionStatus(ConnectionStatus::Disconnected);
   };
 
   while (s_running.load(std::memory_order_relaxed))
@@ -522,6 +538,8 @@ static void ServerThread(u16 port)
         // so the Crowd Control app can always recover by reconnecting.
         drop_client();
         client = new_client;
+        client_has_received_data = false;
+        SetConnectionStatus(ConnectionStatus::Connecting);
         INFO_LOG_FMT(CORE, "Crowd Control: client connected");
       }
     }
@@ -536,6 +554,11 @@ static void ServerThread(u16 port)
         drop_client();
         continue;
       }
+      if (!client_has_received_data)
+      {
+        client_has_received_data = true;
+        SetConnectionStatus(ConnectionStatus::Connected);
+      }
       rx_buffer.insert(rx_buffer.end(), buffer, buffer + received);
       if (!ProcessReceiveBuffer(client, rx_buffer))
         drop_client();
@@ -544,6 +567,7 @@ static void ServerThread(u16 port)
 
   drop_client();
   CloseSocket(listener);
+  SetConnectionStatus(ConnectionStatus::Inactive);
 }
 
 void Init(Core::System& system, u16 port)
@@ -554,6 +578,7 @@ void Init(Core::System& system, u16 port)
   s_system = &system;
   s_state_stack_depth = 0;
   ResetEffectState();
+  s_connection_status.store(ConnectionStatus::Inactive, std::memory_order_relaxed);
   s_running = true;
   s_server_thread = std::thread(ServerThread, port);
 }
@@ -567,11 +592,23 @@ void Shutdown()
   if (s_server_thread.joinable())
     s_server_thread.join();
   ResetEffectState();
+  s_connection_status.store(ConnectionStatus::Inactive, std::memory_order_relaxed);
   s_system = nullptr;
 }
 
 bool IsActive()
 {
   return s_running;
+}
+
+ConnectionStatus GetConnectionStatus()
+{
+  return s_connection_status.load(std::memory_order_relaxed);
+}
+
+std::string GetTitleSuffix()
+{
+  // Status is shown via the colored badge on the render window icon only.
+  return {};
 }
 }  // namespace CrowdControl

@@ -34,6 +34,10 @@ void Host_UpdateTitle(const std::string& title)
 {
 }
 
+void Host_UpdateCrowdControlStatus(u8 status)
+{
+}
+
 void Host_UpdateDiscordClientID(const std::string& client_id)
 {
 }

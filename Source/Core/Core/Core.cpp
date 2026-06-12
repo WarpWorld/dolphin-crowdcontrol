@@ -913,7 +913,10 @@ void UpdateTitle(Core::System& system)
       message += " | " + title;
   }
 
+  message += CrowdControl::GetTitleSuffix();
+
   Host_UpdateTitle(message);
+  Host_UpdateCrowdControlStatus(static_cast<u8>(CrowdControl::GetConnectionStatus()));
 }
 
 void Shutdown(Core::System& system)

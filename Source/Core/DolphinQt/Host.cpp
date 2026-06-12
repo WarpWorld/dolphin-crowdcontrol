@@ -221,6 +221,11 @@ void Host_UpdateTitle(const std::string& title)
   emit Host::GetInstance()->RequestTitle(QString::fromStdString(title));
 }
 
+void Host_UpdateCrowdControlStatus(u8 status)
+{
+  emit Host::GetInstance()->RequestCrowdControlStatus(static_cast<int>(status));
+}
+
 bool Host_RendererHasFocus()
 {
   return Host::GetInstance()->GetRenderFocus() || Host::GetInstance()->GetGBAFocus();

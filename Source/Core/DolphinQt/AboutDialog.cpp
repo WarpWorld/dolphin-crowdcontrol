@@ -66,9 +66,10 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
                    tr("Using Qt %1").arg(QStringLiteral(QT_VERSION_STR)))
           .replace(QStringLiteral("%FORK_INFO%"),
                    tr("This is a fork of the Dolphin Emulator, maintained by "
-                      "<a href=\"https://warp.world\">Warp World</a> for "
-                      "<a href=\"https://crowdcontrol.live\">Crowd Control</a>. "
-                      "Source: <a href=\"https://github.com/WarpWorld/dolphin-crowdcontrol\">"
+                      "<a href=\"https://warp.world\">Warp World</a><br>"
+                      "for <a href=\"https://crowdcontrol.live\">Crowd Control</a>.<br><br>"
+                      "Source:<br>"
+                      "<a href=\"https://github.com/WarpWorld/dolphin-crowdcontrol\">"
                       "github.com/WarpWorld/dolphin-crowdcontrol</a>."))
           .replace(QStringLiteral("%ABOUT_DOLPHIN%"),
                    // i18n: The word "free" in the standard phrase "free and open source"
@@ -85,6 +86,8 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
   QLabel* text_label = new QLabel(text);
   text_label->setTextInteractionFlags(Qt::TextBrowserInteraction);
   text_label->setOpenExternalLinks(true);
+  text_label->setWordWrap(true);
+  text_label->setMaximumWidth(420);
 
   QLabel* copyright = new QLabel(
       QStringLiteral("<small>%1</small>")
