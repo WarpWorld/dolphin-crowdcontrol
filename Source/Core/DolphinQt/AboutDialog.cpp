@@ -39,7 +39,7 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
 </p>
 
 <p>
-%CHECK_FOR_UPDATES%: <a href='https://dolphin-emu.org/download'>dolphin-emu.org/download</a>
+%FORK_INFO%
 </p>
 
 <p>
@@ -64,7 +64,12 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
                    tr("Revision: %1").arg(QString::fromUtf8(Common::GetScmRevGitStr().c_str())))
           .replace(QStringLiteral("%QT_VERSION%"),
                    tr("Using Qt %1").arg(QStringLiteral(QT_VERSION_STR)))
-          .replace(QStringLiteral("%CHECK_FOR_UPDATES%"), tr("Check for updates"))
+          .replace(QStringLiteral("%FORK_INFO%"),
+                   tr("This is a fork of the Dolphin Emulator, maintained by "
+                      "<a href=\"https://warp.world\">Warp World</a> for "
+                      "<a href=\"https://crowdcontrol.live\">Crowd Control</a>. "
+                      "Source: <a href=\"https://github.com/WarpWorld/dolphin-crowdcontrol\">"
+                      "github.com/WarpWorld/dolphin-crowdcontrol</a>."))
           .replace(QStringLiteral("%ABOUT_DOLPHIN%"),
                    // i18n: The word "free" in the standard phrase "free and open source"
                    // is "free" as in "freedom" - it refers to certain properties of the
