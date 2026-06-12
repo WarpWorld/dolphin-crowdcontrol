@@ -142,11 +142,8 @@ std::string GenerateChangelog(const picojson::array& versions)
 
 bool AutoUpdateChecker::SystemSupportsAutoUpdates()
 {
-#if defined(AUTOUPDATE) && defined(OS_SUPPORTS_UPDATER)
-  return true;
-#else
+  // Crowd Control distributes emulator updates via the CC client, not Dolphin autoupdate.
   return false;
-#endif
 }
 
 static std::string GetPlatformID()
