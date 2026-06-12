@@ -71,6 +71,7 @@ enum class Opcode : u8
   LoadStatePop = 0x0A,
   SetInvertedControls = 0x0B,
   SetSwappedButtons = 0x0C,
+  CompareSwap = 0x0D,
 };
 
 enum class Result : u8
@@ -365,6 +366,29 @@ static Response HandleRequest(Opcode opcode, std::span<const u8> body)
       break;
     }
     s_swap_buttons = body[0] != 0;
+    break;
+  }
+
+  case Opcode::CompareSwap:
+  {
+    if (body.size() != 6)
+    {
+      response.result = Result::InvalidRequest;
+      break;
+    }
+    const u32 address = ReadLE<u32>(body.data());
+    const u8 test = body[4];
+    const u8 new_val = body[5];
+    const std::span<u8> range = ResolveEmulatedRange(address, 1);
+    if (range.empty())
+    {
+      response.result = Result::InvalidAddress;
+      break;
+    }
+    const u8 orig = range[0];
+    response.body.push_back(orig);
+    if (orig == test)
+      range[0] = new_val;
     break;
   }
 

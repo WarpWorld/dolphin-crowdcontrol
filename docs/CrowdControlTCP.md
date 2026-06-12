@@ -145,6 +145,16 @@ Inverts the main stick X/Y on emulated GC controllers (old `InvertControls`).
 
 Swaps A/B, X/Y, L/R on emulated GC controllers (old `SwapButtons`).
 
+### 0x0D - CompareSwap
+- Request body: `u32 address | u8 test | u8 new_val`
+- Response body: `u8 orig`
+
+Reads the byte at `address`, returns it as `orig`, and writes `new_val` only if
+`orig == test`. The read-compare-write happens in a single request so another
+Crowd Control command cannot interleave between the read and the write. This
+matches `INBitConnector.CompareSwap` semantics; callers compare `test` with
+`orig` to see whether the write occurred.
+
 ## Mapping from ConnectorLib (`DolphinConnector`)
 
 | Old mechanism                                   | New op                      |
@@ -156,6 +166,7 @@ Swaps A/B, X/Y, L/R on emulated GC controllers (old `SwapButtons`).
 | `uncache_jit` remote call                       | `InvalidateJitCache`        |
 | `DisplayMessageParams` remote call              | `DisplayMessage`            |
 | `InvertControlsParams` / `SwapButtonsParams`    | `SetInvertedControls` / `SetSwappedButtons` |
+| `CompareSwap` (read + conditional write)        | `CompareSwap`               |
 | `SaveCCState` / `LoadCCState`                   | `SaveStatePush` / `LoadStatePop` |
 | MEM1/MEM2 discovery via `VirtualQueryEx` scan   | `GetGameInfo` + fixed guest addressing |
 
