@@ -4,6 +4,7 @@
 #include "Core/CrowdControl.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstring>
 #include <map>
@@ -97,17 +98,111 @@ static Core::System* s_system = nullptr;
 static std::mutex s_freeze_mutex;
 static std::map<u32, std::vector<u8>> s_freezes;
 
-static std::atomic<bool> s_invert_controls = false;
-static std::atomic<bool> s_swap_buttons = false;
+static constexpr u8 MAX_CONTROLLER_INDEX = 4;
+static constexpr size_t CONTROLLER_TYPE_COUNT = static_cast<size_t>(ControllerType::Count);
+static std::array<std::array<std::atomic<u64>, MAX_CONTROLLER_INDEX>, CONTROLLER_TYPE_COUNT>
+    s_controller_modifiers{};
 
-bool AreControlsInverted()
+static std::optional<size_t> GetControllerTypeIndex(ControllerType type)
 {
-  return s_invert_controls.load(std::memory_order_relaxed);
+  const size_t index = static_cast<size_t>(type);
+  if (index >= CONTROLLER_TYPE_COUNT)
+    return std::nullopt;
+  return index;
 }
 
-bool AreButtonsSwapped()
+static u32 GetAllowedInversions(ControllerType type)
 {
-  return s_swap_buttons.load(std::memory_order_relaxed);
+  constexpr u32 dpad = static_cast<u32>(InversionFlags::DPadHorizontal) |
+                       static_cast<u32>(InversionFlags::DPadVertical);
+  switch (type)
+  {
+  case ControllerType::GameCube:
+    return dpad | static_cast<u32>(InversionFlags::MainStickX) |
+           static_cast<u32>(InversionFlags::MainStickY) |
+           static_cast<u32>(InversionFlags::CStickX) |
+           static_cast<u32>(InversionFlags::CStickY);
+  case ControllerType::WiiRemote:
+    return dpad;
+  case ControllerType::Nunchuk:
+    return static_cast<u32>(InversionFlags::NunchukStickX) |
+           static_cast<u32>(InversionFlags::NunchukStickY);
+  case ControllerType::Classic:
+    return dpad | static_cast<u32>(InversionFlags::LeftStickX) |
+           static_cast<u32>(InversionFlags::LeftStickY) |
+           static_cast<u32>(InversionFlags::RightStickX) |
+           static_cast<u32>(InversionFlags::RightStickY);
+  case ControllerType::Count:
+    return 0;
+  }
+  return 0;
+}
+
+static u32 GetAllowedSwaps(ControllerType type)
+{
+  constexpr u32 face_buttons =
+      static_cast<u32>(SwapFlags::AB) | static_cast<u32>(SwapFlags::XY);
+  switch (type)
+  {
+  case ControllerType::GameCube:
+    return face_buttons | static_cast<u32>(SwapFlags::LR);
+  case ControllerType::WiiRemote:
+    return static_cast<u32>(SwapFlags::AB) | static_cast<u32>(SwapFlags::OneTwo) |
+           static_cast<u32>(SwapFlags::PlusMinus);
+  case ControllerType::Nunchuk:
+    return static_cast<u32>(SwapFlags::CZ);
+  case ControllerType::Classic:
+    return face_buttons | static_cast<u32>(SwapFlags::LR) |
+           static_cast<u32>(SwapFlags::PlusMinus) | static_cast<u32>(SwapFlags::ZLZR);
+  case ControllerType::Count:
+    return 0;
+  }
+  return 0;
+}
+
+bool SetControllerInversions(ControllerType type, u8 index, InversionFlags flags)
+{
+  const std::optional<size_t> type_index = GetControllerTypeIndex(type);
+  const u32 value = static_cast<u32>(flags);
+  if (!type_index || index >= MAX_CONTROLLER_INDEX || (value & ~GetAllowedInversions(type)) != 0)
+    return false;
+
+  auto& state = s_controller_modifiers[*type_index][index];
+  constexpr u64 inversion_mask = 0xFFFF'FFFF;
+  u64 current = state.load(std::memory_order_relaxed);
+  while (!state.compare_exchange_weak(current, (current & ~inversion_mask) | value,
+                                      std::memory_order_relaxed))
+  {
+  }
+  return true;
+}
+
+bool SetControllerSwaps(ControllerType type, u8 index, SwapFlags flags)
+{
+  const std::optional<size_t> type_index = GetControllerTypeIndex(type);
+  const u32 value = static_cast<u32>(flags);
+  if (!type_index || index >= MAX_CONTROLLER_INDEX || (value & ~GetAllowedSwaps(type)) != 0)
+    return false;
+
+  auto& state = s_controller_modifiers[*type_index][index];
+  constexpr u64 swap_mask = 0xFFFF'FFFF'0000'0000;
+  u64 current = state.load(std::memory_order_relaxed);
+  while (!state.compare_exchange_weak(current, (current & ~swap_mask) | (u64(value) << 32),
+                                      std::memory_order_relaxed))
+  {
+  }
+  return true;
+}
+
+std::optional<ControllerModifiers> GetControllerModifiers(ControllerType type, u8 index)
+{
+  const std::optional<size_t> type_index = GetControllerTypeIndex(type);
+  if (!type_index || index >= MAX_CONTROLLER_INDEX)
+    return std::nullopt;
+
+  const u64 packed = s_controller_modifiers[*type_index][index].load(std::memory_order_relaxed);
+  return ControllerModifiers{static_cast<InversionFlags>(static_cast<u32>(packed)),
+                             static_cast<SwapFlags>(static_cast<u32>(packed >> 32))};
 }
 
 // Save-state stack counter ("CCAuto{N}.sav"), kept compatible with the old
@@ -130,8 +225,11 @@ static void ResetEffectState()
     std::lock_guard lock(s_freeze_mutex);
     s_freezes.clear();
   }
-  s_invert_controls = false;
-  s_swap_buttons = false;
+  for (auto& controllers : s_controller_modifiers)
+  {
+    for (auto& modifiers : controllers)
+      modifiers.store(0, std::memory_order_relaxed);
+  }
 }
 
 void ApplyFreezes(const Core::CPUThreadGuard& guard)
@@ -360,23 +458,31 @@ static Response HandleRequest(Opcode opcode, std::span<const u8> body)
 
   case Opcode::SetInvertedControls:
   {
-    if (body.size() != 1)
+    if (body.size() != 6)
     {
       response.result = Result::InvalidRequest;
       break;
     }
-    s_invert_controls = body[0] != 0;
+    const auto type = static_cast<ControllerType>(body[0]);
+    const u8 index = body[1];
+    const auto flags = static_cast<InversionFlags>(ReadLE<u32>(body.data() + 2));
+    if (!SetControllerInversions(type, index, flags))
+      response.result = Result::InvalidRequest;
     break;
   }
 
   case Opcode::SetSwappedButtons:
   {
-    if (body.size() != 1)
+    if (body.size() != 6)
     {
       response.result = Result::InvalidRequest;
       break;
     }
-    s_swap_buttons = body[0] != 0;
+    const auto type = static_cast<ControllerType>(body[0]);
+    const u8 index = body[1];
+    const auto flags = static_cast<SwapFlags>(ReadLE<u32>(body.data() + 2));
+    if (!SetControllerSwaps(type, index, flags))
+      response.result = Result::InvalidRequest;
     break;
   }
 

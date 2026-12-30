@@ -61,6 +61,7 @@ add_library(core
   CoreTiming.h
   CPUThreadConfigCallback.cpp
   CPUThreadConfigCallback.h
+  ControllerMapping.cpp
   CrowdControl.cpp
   CrowdControl.h
   Debugger/BranchWatch.cpp

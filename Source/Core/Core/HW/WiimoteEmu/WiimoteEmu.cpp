@@ -21,6 +21,7 @@
 
 #include "Core/Config/MainSettings.h"
 #include "Core/Core.h"
+#include "Core/CrowdControl.h"
 #include "Core/HW/Wiimote.h"
 
 #include "Core/HW/WiimoteCommon/DataReport.h"
@@ -546,20 +547,23 @@ void Wiimote::PrepareInput(WiimoteEmu::DesiredWiimoteState* target_state,
 
 void Wiimote::Update(const WiimoteEmu::DesiredWiimoteState& target_state)
 {
+  WiimoteEmu::DesiredWiimoteState mapped_state = target_state;
+  CrowdControl::ApplyWiimoteControllerModifiers(static_cast<u8>(m_index), mapped_state);
+
   // Update buttons in the status struct which is sent in 99% of input reports.
-  UpdateButtonsStatus(target_state);
+  UpdateButtonsStatus(mapped_state);
 
   // If a new extension is requested in the GUI the change will happen here.
-  HandleExtensionSwap(static_cast<ExtensionNumber>(target_state.extension.data.index()),
-                      target_state.motion_plus.has_value());
+  HandleExtensionSwap(static_cast<ExtensionNumber>(mapped_state.extension.data.index()),
+                      mapped_state.motion_plus.has_value());
 
   // Prepare input data of the extension for reading.
-  GetActiveExtension()->Update(target_state.extension);
+  GetActiveExtension()->Update(mapped_state.extension);
 
   if (m_is_motion_plus_attached)
   {
     // M+ has some internal state that must processed.
-    m_motion_plus.Update(target_state.extension);
+    m_motion_plus.Update(mapped_state.extension);
   }
 
   // Returns true if a report was sent.
@@ -577,7 +581,7 @@ void Wiimote::Update(const WiimoteEmu::DesiredWiimoteState& target_state)
     return;
   }
 
-  SendDataReport(target_state);
+  SendDataReport(mapped_state);
 }
 
 void Wiimote::SendDataReport(const DesiredWiimoteState& target_state)

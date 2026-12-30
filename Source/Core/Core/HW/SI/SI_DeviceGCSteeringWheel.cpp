@@ -7,6 +7,7 @@
 
 #include "Common/CommonTypes.h"
 #include "Common/Logging/Log.h"
+#include "Core/CrowdControl.h"
 #include "Core/HW/GCPad.h"
 
 namespace SerialInterface
@@ -42,7 +43,9 @@ DataResponse CSIDevice_GCSteeringWheel::GetData(u32& hi, u32& low)
 {
   if (m_mode == 6)
   {
-    const GCPadStatus pad_status = GetPadStatus();
+    GCPadStatus pad_status = GetPadStatus();
+    HandleButtonCombos(pad_status);
+    CrowdControl::ApplyGameCubeControllerModifiers(static_cast<u8>(m_device_number), pad_status);
 
     hi = (u32)((u8)pad_status.stickX);  // Steering
     hi |= 0x800;                        // Pedal connected flag
@@ -83,7 +86,6 @@ DataResponse CSIDevice_GCSteeringWheel::GetData(u32& hi, u32& low)
     // All 8 bits (Brake)
     low |= u32(std::clamp(brake_value * 2, 0, 0xff)) << 16;
 
-    HandleButtonCombos(pad_status);
   }
   else
   {

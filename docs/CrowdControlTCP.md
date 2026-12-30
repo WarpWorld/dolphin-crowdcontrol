@@ -1,4 +1,4 @@
-# Crowd Control TCP Bridge Protocol (v1)
+# Crowd Control TCP Bridge Protocol (v2)
 
 Dolphin hosts a TCP server on `127.0.0.1` while a game is running, allowing the
 Crowd Control application to read/write emulated memory, register emulator-side
@@ -139,16 +139,63 @@ Loads the top `CCAuto{N}.sav` and decrements the counter (old `LoadCCState`).
 Returns `OperationFailed` if the stack is empty.
 
 ### 0x0B - SetInvertedControls
-- Request body: `u8 active` (0 = off, nonzero = on)
+- Request body: `u8 controller_type | u8 controller_index | u32 inversion_flags`
 - Response body: empty
 
-Inverts the main stick X/Y on emulated GC controllers (old `InvertControls`).
+Replaces the inversion flags for one emulated controller. The index is the zero-based
+GameCube port or Wii Remote slot (0-3). Flags not supported by the selected controller
+type cause `InvalidRequest`. A zero flags value clears inversions without changing swaps.
+
+Controller types:
+
+| Value | Type |
+|-------|------|
+| 0 | GameCube |
+| 1 | Wii Remote |
+| 2 | Nunchuk |
+| 3 | Classic Controller |
+
+Inversion flags:
+
+| Bit | Name | Applies to |
+|-----|------|------------|
+| 0 | DPadHorizontal | GameCube, Wii Remote, Classic Controller |
+| 1 | DPadVertical | GameCube, Wii Remote, Classic Controller |
+| 2 | MainStickX | GameCube |
+| 3 | MainStickY | GameCube |
+| 4 | CStickX | GameCube |
+| 5 | CStickY | GameCube |
+| 6 | LeftStickX | Classic Controller |
+| 7 | LeftStickY | Classic Controller |
+| 8 | RightStickX | Classic Controller |
+| 9 | RightStickY | Classic Controller |
+| 10 | NunchukStickX | Nunchuk |
+| 11 | NunchukStickY | Nunchuk |
 
 ### 0x0C - SetSwappedButtons
-- Request body: `u8 active`
+- Request body: `u8 controller_type | u8 controller_index | u32 swap_flags`
 - Response body: empty
 
-Swaps A/B, X/Y, L/R on emulated GC controllers (old `SwapButtons`).
+Replaces the button-swap flags for one emulated controller. The index and validation rules
+match `SetInvertedControls`. A zero flags value clears swaps without changing inversions.
+
+| Bit | Name | Applies to |
+|-----|------|------------|
+| 0 | AB | GameCube, Wii Remote, Classic Controller |
+| 1 | XY | GameCube, Classic Controller |
+| 2 | LR | GameCube, Classic Controller |
+| 3 | OneTwo | Wii Remote |
+| 4 | PlusMinus | Wii Remote, Classic Controller |
+| 5 | CZ | Nunchuk |
+| 6 | ZLZR | Classic Controller |
+
+GameCube `AB` swaps both digital A/B and analog A/B values. `LR` swaps the digital trigger
+buttons and analog trigger values. Classic Controller `LR` swaps its digital and analog
+triggers.
+
+The former ConnectorLib `InvertControls(bool)` and `SwapButtons(bool)` methods are
+deprecated wrappers. They apply the corresponding legacy GameCube modifiers to all four
+GameCube ports using the v2 requests.
 
 ### 0x0D - CompareSwap
 - Request body: `u32 address | u8 test | u8 new_val`
