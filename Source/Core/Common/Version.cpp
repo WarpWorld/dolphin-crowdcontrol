@@ -10,7 +10,7 @@
 namespace Common
 {
 #define EMULATOR_NAME "Dolphin"
-#define CROWD_CONTROL_DISPLAY_NAME "Crowd Control 2.0"
+#define CROWD_CONTROL_DISPLAY_NAME "Crowd Control 2.1.0"
 
 #ifdef _DEBUG
 #define BUILD_TYPE_STR " Debug"
